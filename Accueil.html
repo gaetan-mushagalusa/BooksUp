@@ -1,1 +1,105 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=index.html"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BooksUp — Accueil</title></head><body><p>BooksUp a changé d'accueil. <a href="index.html">Continuer vers BooksUp</a>.</p></body></html>
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1f46">
+  <meta name="description" content="BooksUp : découvrez des œuvres libres, recherchez des livres et lisez des textes directement dans votre navigateur.">
+  <title>BooksUp — La bibliothèque ouverte</title>
+  <link rel="icon" href="assets/logo.webp" type="image/webp">
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body data-page="home">
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="BooksUp, accueil">
+      <img src="assets/logo.webp" alt="" width="44" height="44">
+      <span>BOOKS<span class="brand-accent">UP</span></span>
+    </a>
+    <button class="menu-toggle" id="menuToggle" type="button" aria-expanded="false" aria-controls="primaryNav" aria-label="Ouvrir le menu">☰</button>
+    <nav class="main-nav" id="primaryNav" aria-label="Navigation principale">
+      <a class="active" href="index.html">Accueil</a>
+      <a href="bibliotheque.html">Bibliothèque</a>
+      <a href="Sommaire.html">Explorer les thèmes</a>
+      <a class="nav-cta" href="bibliotheque.html">Trouver un livre <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-shade"></div>
+      <div class="hero-content">
+        <span class="eyebrow"><span class="eyebrow-dot"></span> UNE BIBLIOTHÈQUE NUMÉRIQUE OUVERTE</span>
+        <h1>Les idées prennent vie <span>à chaque page.</span></h1>
+        <p>Explorez des œuvres libres, découvrez des auteurs et lisez certains textes directement dans BooksUp. Un catalogue vivant, alimenté par des bibliothèques ouvertes.</p>
+        <div class="hero-actions">
+          <a class="button button-light" href="bibliotheque.html">Explorer la bibliothèque <span aria-hidden="true">→</span></a>
+          <a class="text-link text-link-light" href="Sommaire.html">Parcourir les thèmes</a>
+        </div>
+        <div class="hero-proof">
+          <span><strong>Sans clé API</strong><small>Accès aux catalogues publics</small></span>
+          <span><strong>Lecture intégrée</strong><small>Pour les textes Wikisource compatibles</small></span>
+          <span><strong>Plusieurs langues</strong><small>Selon les collections disponibles</small></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section intro-section">
+      <div class="section-heading">
+        <div><span class="eyebrow eyebrow-blue">DÉCOUVRIR</span><h2>Une porte ouverte sur le savoir.</h2></div>
+        <p>BooksUp rassemble des références provenant de sources documentaires ouvertes. Les fiches indiquent toujours d'où vient le contenu et où le consulter.</p>
+      </div>
+      <div class="source-cards">
+        <article class="source-card source-card-primary">
+          <div class="source-icon" aria-hidden="true">📖</div>
+          <div><span class="source-kicker">LECTURE DANS BOOKSUP</span><h3>Wikisource</h3><p>Recherchez des textes libres et ouvrez leur contenu dans notre lecteur intégré, avec un lien vers la page source et ses informations de licence.</p><a href="bibliotheque.html?source=wikisource&amp;q=roman" class="arrow-link">Explorer les textes <span>→</span></a></div>
+        </article>
+        <article class="source-card">
+          <div class="source-icon" aria-hidden="true">🌐</div>
+          <div><span class="source-kicker">GRAND CATALOGUE</span><h3>Project Gutenberg</h3><p>Parcourez un vaste catalogue de livres numériques. La lecture et les formats disponibles sont consultés sur la fiche officielle de chaque ouvrage.</p><a href="bibliotheque.html?source=gutenberg&amp;q=" class="arrow-link">Explorer le catalogue <span>→</span></a></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section discovery-section">
+      <div class="section-heading section-heading-row">
+        <div><span class="eyebrow eyebrow-blue">À EXPLORER</span><h2>Quelques pistes de lecture.</h2></div>
+        <a class="arrow-link" href="bibliotheque.html?source=wikisource&amp;q=roman">Voir le catalogue <span>→</span></a>
+      </div>
+      <div id="homeBooks" class="book-grid home-book-grid" aria-live="polite">
+        <div class="loading-state"><span class="spinner"></span>Chargement des suggestions…</div>
+      </div>
+      <p id="homeStatus" class="subtle-status" role="status">Les suggestions sont récupérées depuis le catalogue public.</p>
+    </section>
+
+    <section class="theme-band">
+      <div class="section theme-inner">
+        <div><span class="eyebrow eyebrow-light">CHOISIR UN UNIVERS</span><h2>Qu'avez-vous envie de découvrir ?</h2><p>Partez d'un thème, puis affinez votre recherche dans la bibliothèque.</p></div>
+        <div class="theme-pills">
+          <a href="bibliotheque.html?source=wikisource&amp;q=po%C3%A9sie">Poésie</a>
+          <a href="bibliotheque.html?source=wikisource&amp;q=th%C3%A9%C3%A2tre">Théâtre</a>
+          <a href="bibliotheque.html?source=wikisource&amp;q=philosophie">Philosophie</a>
+          <a href="bibliotheque.html?source=wikisource&amp;q=histoire">Histoire</a>
+          <a href="bibliotheque.html?source=wikisource&amp;q=science">Sciences</a>
+          <a href="bibliotheque.html?source=wikisource&amp;q=jeunesse">Jeunesse</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section values-section">
+      <div class="section-heading"><div><span class="eyebrow eyebrow-blue">L'ESPRIT BOOKSUP</span><h2>Simple, ouvert et transparent.</h2></div></div>
+      <div class="value-grid">
+        <article><span class="value-number">01</span><h3>Découvrir</h3><p>Recherche par titre, auteur ou sujet dans les collections disponibles.</p></article>
+        <article><span class="value-number">02</span><h3>Lire</h3><p>Un lecteur intégré pour les textes accessibles via l'API Wikisource.</p></article>
+        <article><span class="value-number">03</span><h3>Respecter les sources</h3><p>Chaque ouvrage garde son attribution, sa source et ses informations de réutilisation.</p></article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-main"><a class="brand brand-footer" href="index.html"><img src="assets/logo.webp" alt="" width="38" height="38"><span>BOOKS<span class="brand-accent">UP</span></span></a><p>Le plaisir de découvrir, la liberté d'apprendre.</p></div>
+    <div class="footer-links"><a href="bibliotheque.html">Bibliothèque</a><a href="Sommaire.html">Thèmes</a><a href="sources-et-droits.html">Sources et droits</a></div>
+    <small>BooksUp est un projet indépendant. Les textes et métadonnées restent attribués à leurs sources respectives.</small>
+  </footer>
+</body>
+</html>
