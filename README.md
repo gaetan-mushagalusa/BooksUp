@@ -57,7 +57,6 @@ Le fichier `index.html` est à la racine pour servir de page d'accueil.
 - `index.html` : accueil du site.
 - `bibliotheque.html` : recherche, catalogue et lecteur.
 - `Sommaire.html` : navigation thématique.
-- `Accueil.html` : ancienne adresse conservée par redirection.
 - `script.js` : intégration des API, recherche, affichage et lecteur.
 - `style.css` : interface responsive.
 - `assets/` : logo et bannière BooksUp.
