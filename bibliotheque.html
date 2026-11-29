@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1f46">
+  <meta name="description" content="Recherchez des livres et des textes dans les catalogues ouverts connectés à BooksUp.">
+  <title>Bibliothèque — BooksUp</title>
+  <link rel="icon" href="assets/logo.webp" type="image/webp">
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body data-page="library">
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="BooksUp, accueil"><img src="assets/logo.webp" alt="" width="44" height="44"><span>BOOKS<span class="brand-accent">UP</span></span></a>
+    <button class="menu-toggle" id="menuToggle" type="button" aria-expanded="false" aria-controls="primaryNav" aria-label="Ouvrir le menu">☰</button>
+    <nav class="main-nav" id="primaryNav" aria-label="Navigation principale"><a href="index.html">Accueil</a><a class="active" href="bibliotheque.html">Bibliothèque</a><a href="Sommaire.html">Explorer les thèmes</a><a class="nav-cta" href="bibliotheque.html">Catalogue <span aria-hidden="true">↗</span></a></nav>
+  </header>
+
+  <main class="library-main">
+    <section class="library-heading">
+      <span class="eyebrow eyebrow-blue">LE CATALOGUE BOOKSUP</span>
+      <h1>Votre prochaine lecture commence ici.</h1>
+      <p>Recherchez dans les textes libres de Wikisource ou dans le catalogue de Project Gutenberg.</p>
+    </section>
+
+    <section class="search-panel" aria-label="Outils de recherche">
+      <div class="source-switch" role="group" aria-label="Choisir une bibliothèque">
+        <button type="button" class="source-tab active" data-source="wikisource" aria-pressed="true"><span>📖</span><span><strong>Lecture intégrée</strong><small>Wikisource</small></span></button>
+        <button type="button" class="source-tab" data-source="gutenberg" aria-pressed="false"><span>🌐</span><span><strong>Grand catalogue</strong><small>Project Gutenberg</small></span></button>
+      </div>
+      <form id="searchForm" class="search-form">
+        <label class="sr-only" for="searchInput">Rechercher un titre, un auteur ou un sujet</label>
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input id="searchInput" type="search" placeholder="Un titre, un auteur, un sujet…" autocomplete="off">
+        <button class="button button-primary" type="submit">Rechercher <span aria-hidden="true">→</span></button>
+      </form>
+      <div class="filter-row">
+        <div class="filter-group" id="languageFilterGroup">
+          <label for="languageFilter">Langue</label>
+          <select id="languageFilter"><option value="fr" selected>Français</option><option value="en">Anglais</option><option value="all">Toutes les langues</option></select>
+        </div>
+        <div class="filter-group" id="sortFilterGroup" hidden>
+          <label for="sortFilter">Trier par</label>
+          <select id="sortFilter"><option value="popular">Popularité</option><option value="ascending">Titre (A à Z)</option><option value="descending">Titre (Z à A)</option></select>
+        </div>
+        <p class="filter-note" id="sourceNote">Les textes affichés ici sont consultables dans le lecteur BooksUp. Consultez la page source pour vérifier la licence de chaque œuvre.</p>
+      </div>
+      <div class="quick-searches" aria-label="Recherches suggérées">
+        <span>Suggestions :</span>
+        <button type="button" data-query="roman">Romans</button>
+        <button type="button" data-query="poésie">Poésie</button>
+        <button type="button" data-query="théâtre">Théâtre</button>
+        <button type="button" data-query="philosophie">Philosophie</button>
+        <button type="button" data-query="histoire">Histoire</button>
+        <button type="button" data-query="sciences">Sciences</button>
+      </div>
+    </section>
+
+    <section class="results-section" aria-labelledby="resultsTitle">
+      <div class="results-heading"><div><h2 id="resultsTitle">Textes à découvrir</h2><p id="resultCount">Préparation du catalogue…</p></div><span class="live-indicator"><span></span> Catalogue en direct</span></div>
+      <div id="catalogStatus" class="catalog-status" role="status" aria-live="polite"><span class="spinner"></span> Connexion à la bibliothèque…</div>
+      <div id="booksGrid" class="book-grid" aria-live="polite"></div>
+      <div class="load-more-wrap"><button type="button" id="loadMore" class="button button-outline" hidden>Afficher plus de résultats <span aria-hidden="true">↓</span></button></div>
+    </section>
+
+    <aside class="source-notice"><span class="notice-icon">ⓘ</span><div><strong>À propos des contenus</strong><p>BooksUp ne stocke pas les fichiers des livres externes. Les textes Wikisource sont affichés à partir de leur page source ; les ouvrages Gutenberg s'ouvrent sur leur fiche officielle. Les droits peuvent varier selon le pays : vérifiez toujours les informations de chaque œuvre.</p></div></aside>
+  </main>
+
+  <dialog id="readerDialog" class="reader-dialog" aria-labelledby="readerTitle">
+    <div class="reader-topbar"><div><span class="eyebrow eyebrow-blue">LECTEUR BOOKSUP</span><h2 id="readerTitle">Lecture</h2><p id="readerMeta">Texte fourni par Wikisource</p></div><button type="button" id="closeReader" class="close-reader" aria-label="Fermer le lecteur">×</button></div>
+    <div id="readerStatus" class="reader-status" role="status"><span class="spinner"></span> Chargement du texte…</div>
+    <article id="readerContent" class="reader-content"></article>
+    <div class="reader-footer"><p id="readerCredit">Source : Wikisource. Consultez la page originale pour les informations de licence.</p><a id="readerSourceLink" href="https://fr.wikisource.org/" target="_blank" rel="noopener noreferrer">Voir la page source ↗</a></div>
+  </dialog>
+
+  <footer class="site-footer"><div class="footer-main"><a class="brand brand-footer" href="index.html"><img src="assets/logo.webp" alt="" width="38" height="38"><span>BOOKS<span class="brand-accent">UP</span></span></a><p>Le plaisir de découvrir, la liberté d'apprendre.</p></div><div class="footer-links"><a href="index.html">Accueil</a><a href="Sommaire.html">Thèmes</a><a href="sources-et-droits.html">Sources et droits</a></div><small>Les contenus et métadonnées restent attribués à leurs sources respectives.</small></footer>
+</body>
+</html>
