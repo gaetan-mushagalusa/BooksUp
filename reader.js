@@ -26,7 +26,7 @@
     if(!url){$("readerFallback").hidden=false;status("Aucun format HTML intégrable n'est proposé pour cet ouvrage.",false);return;}
     const frame=document.createElement("iframe");frame.title="Lecture intégrale de "+title+" sur Project Gutenberg";frame.src=url;frame.loading="eager";frame.referrerPolicy="no-referrer";frame.setAttribute("sandbox","allow-same-origin allow-popups allow-popups-to-escape-sandbox");frame.style.width="100%";frame.style.height="78vh";frame.style.minHeight="600px";
     frame.addEventListener("load",()=>status("",false),{once:true});frame.addEventListener("error",()=>{$("readerFallback").hidden=false;status("Le lecteur externe n'a pas pu être chargé dans cette fenêtre.",true);},{once:true});
-    $("readerContent").replaceChildren(frame);$("readerFallback").hidden=false;status("Chargement du livre depuis Project Gutenberg…",false);
+    $("readerContent").replaceChildren(frame);status("Chargement du livre depuis Project Gutenberg…",false);
   }
   document.addEventListener("DOMContentLoaded",async()=>{initToolbar();showDownload();try{if(source==="wikisource")await loadWikisource();else if(source==="gutenberg")loadGutenberg();else throw new Error("Source de lecture non reconnue.");}catch(error){status(error.message||"Impossible de charger ce livre.",true);$("readerFallback").hidden=false;$("readerFallbackLink").href=source==="wikisource"?"https://fr.wikisource.org/wiki/"+encodeURIComponent(title.replaceAll(" ","_")):"https://www.gutenberg.org/ebooks/"+encodeURIComponent(params.get("id")||"");}});
 })();
