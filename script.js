@@ -76,24 +76,51 @@
     return wrapper;
   }
 
+  function trustedGutenbergUrl(raw) {
+    try {
+      const url = new URL(raw);
+      if (url.protocol !== "https:" || !(url.hostname === "gutenberg.org" || url.hostname.endsWith(".gutenberg.org"))) return null;
+      return url.href;
+    } catch { return null; }
+  }
+
+  function gutenbergFormats(book) {
+    const formats = book.formats || {};
+    const entries = Object.entries(formats).map(([mime, raw]) => ({
+      mime: mime.toLowerCase(),
+      url: trustedGutenbergUrl(raw)
+    })).filter((item) => item.url);
+    const choose = (predicate, preferred = []) => {
+      for (const hint of preferred) {
+        const found = entries.find((item) => predicate(item) && item.url.toLowerCase().includes(hint));
+        if (found) return found;
+      }
+      return entries.find(predicate) || null;
+    };
+    return {
+      html: choose((f) => f.mime.startsWith("text/html") || f.mime.startsWith("application/xhtml+xml"), ["-images", ".html"]),
+      epub: choose((f) => f.mime.startsWith("application/epub+zip"), [".epub.images", ".epub.noimages"]),
+      pdf: choose((f) => f.mime.startsWith("application/pdf")),
+      text: choose((f) => f.mime.startsWith("text/plain"), [".utf-8", ".txt"])
+    };
+  }
+
   function createBookCard(book, source, compact = false) {
     const card = makeElement("article", "book-card");
     const title = book.title || "Titre non renseigné";
     const author = source === "gutenberg"
       ? (book.authors || []).map((person) => person.name).filter(Boolean).join(", ") || "Auteur non renseigné"
       : "Œuvre de la collection Wikisource";
-    // Gutenberg's ebook files stay behind its official book page.
-    // Its cards therefore use a typographic cover instead of hotlinking hosted files.
     const coverUrl = source === "wikisource" ? book.thumbnail?.source : null;
 
     card.append(createCover(title, coverUrl, source));
     const info = makeElement("div", "book-info");
-    info.append(makeElement("span", "book-source", source === "wikisource" ? "Wikisource · lecture intégrée" : "Project Gutenberg · catalogue"));
+    info.append(makeElement("span", "book-source", source === "wikisource" ? "Wikisource · lecture intégrée" : "Project Gutenberg · lecture et formats"));
     info.append(makeElement("h3", "", title));
     info.append(makeElement("p", "book-author", author));
 
     const description = source === "gutenberg"
-      ? (book.summaries || []).join(" ")
+      ? (book.summaries || []).join(" ") || (book.subjects || []).slice(0, 4).join(" · ")
       : (book.extract || "Texte référencé dans la bibliothèque libre Wikisource.");
     if (!compact && description) info.append(makeElement("p", "book-description", description));
 
@@ -102,7 +129,7 @@
       const readButton = makeElement("button", "button button-primary", "Lire dans BooksUp");
       readButton.type = "button";
       readButton.addEventListener("click", () => {
-        if (compact) window.location.href = `bibliotheque.html?source=wikisource&q=${encodeURIComponent(title)}`;
+        if (compact) window.location.href = "bibliotheque.html?source=wikisource&q=" + encodeURIComponent(title);
         else openWikisourceReader(book);
       });
       actions.append(readButton);
@@ -114,17 +141,31 @@
         actions.append(sourceLink);
       }
     } else {
-      const sourceLink = makeElement("a", "button button-primary", "Ouvrir le livre ↗");
-      sourceLink.href = `https://www.gutenberg.org/ebooks/${encodeURIComponent(book.id)}`;
-      sourceLink.target = "_blank";
-      sourceLink.rel = "noopener noreferrer";
-      actions.append(sourceLink);
+      const readButton = makeElement("button", "button button-primary", compact ? "Voir le livre" : "Lire & télécharger");
+      readButton.type = "button";
+      readButton.addEventListener("click", () => {
+        if (compact) window.location.href = "bibliotheque.html?source=gutenberg&q=" + encodeURIComponent(title);
+        else openGutenbergReader(book);
+      });
+      actions.append(readButton);
+      if (!compact) {
+        const formats = gutenbergFormats(book);
+        const preferred = formats.epub || formats.pdf || formats.text;
+        if (preferred) {
+          const label = formats.epub ? "EPUB" : formats.pdf ? "PDF" : "TXT";
+          const download = makeElement("a", "button button-outline", "Télécharger " + label);
+          download.href = preferred.url;
+          download.target = "_blank";
+          download.rel = "noopener noreferrer";
+          download.setAttribute("download", "");
+          actions.append(download);
+        }
+      }
     }
     info.append(actions);
     card.append(info);
     return card;
   }
-
   function wikisourcePageUrl(title) {
     return `${WIKI_ORIGIN}/wiki/${encodeURIComponent(String(title).replaceAll(" ", "_"))}`;
   }
@@ -340,41 +381,107 @@
     return container;
   }
 
-  async function openWikisourceReader(book) {
+  function prepareReaderDialog(book, sourceName, sourceUrl, credit) {
     const dialog = byId("readerDialog");
-    if (!dialog) return;
-    const title = book.title || "Lecture";
-    byId("readerTitle").textContent = title;
-    byId("readerMeta").textContent = "Texte consulté via l'API publique de Wikisource";
-    byId("readerCredit").textContent = "Source : Wikisource. Le statut de réutilisation et la licence sont indiqués sur la page originale.";
-    byId("readerSourceLink").href = wikisourcePageUrl(title);
+    if (!dialog) return null;
+    byId("readerTitle").textContent = book.title || "Lecture";
+    byId("readerMeta").textContent = sourceName;
+    byId("readerCredit").textContent = credit;
+    byId("readerSourceLink").href = sourceUrl;
     byId("readerContent").replaceChildren();
+    const downloads = byId("readerDownloads");
+    if (downloads) downloads.replaceChildren();
     const status = byId("readerStatus");
     status.hidden = false;
+    status.className = "reader-status";
     status.replaceChildren(makeElement("span", "spinner"), document.createTextNode("Chargement du texte…"));
     if (!dialog.open) dialog.showModal();
+    return { dialog, status, downloads };
+  }
 
+  function addDownloadLink(container, format, label) {
+    if (!container || !format?.url) return;
+    const link = makeElement("a", "button button-outline", "Télécharger " + label);
+    link.href = format.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.setAttribute("download", "");
+    link.addEventListener("click", () => {
+      // The file remains served by the original library; browsers may open it
+      // instead of downloading when the remote server does not set attachment headers.
+    });
+    container.append(link);
+  }
+
+  async function openWikisourceReader(book) {
+    const title = book.title || "Lecture";
+    const sourceUrl = wikisourcePageUrl(title);
+    const reader = prepareReaderDialog(
+      book,
+      "Texte consulté via l'API publique de Wikisource",
+      sourceUrl,
+      "Source : Wikisource. La licence et les possibilités de téléchargement sont précisées sur la page originale."
+    );
+    if (!reader) return;
     try {
       let html = readerCache.get(title);
       if (!html) {
         const params = new URLSearchParams({ action: "parse", page: title, prop: "text", format: "json", formatversion: "2", origin: "*" });
-        const response = await fetch(`${API.wikisource}?${params}`, { headers: { Accept: "application/json" } });
-        if (!response.ok) throw new Error(`Impossible de charger le texte (${response.status}).`);
+        const response = await fetch(API.wikisource + "?" + params, { headers: { Accept: "application/json" } });
+        if (!response.ok) throw new Error("Impossible de charger le texte (" + response.status + ").");
         const data = await response.json();
         if (data.error) throw new Error(data.error.info || "Ce texte n'est pas disponible pour le moment.");
         html = typeof data.parse?.text === "string" ? data.parse.text : data.parse?.text?.["*"];
         if (!html) throw new Error("La page source ne contient pas de texte lisible.");
         readerCache.set(title, html);
       }
-      const safe = safeWikisourceHTML(html);
-      byId("readerContent").replaceChildren(safe);
-      status.hidden = true;
+      byId("readerContent").replaceChildren(safeWikisourceHTML(html));
+      reader.status.hidden = true;
     } catch (error) {
-      status.className = "reader-status";
-      status.textContent = `${error.message || "Erreur de lecture."} Vous pouvez consulter la page originale de cette œuvre.`;
+      reader.status.className = "reader-status reader-status-error";
+      reader.status.textContent = (error.message || "Erreur de lecture.") + " Consultez la page originale pour continuer.";
     }
   }
 
+  function openGutenbergReader(book) {
+    const formats = gutenbergFormats(book);
+    const officialUrl = "https://www.gutenberg.org/ebooks/" + encodeURIComponent(book.id);
+    const reader = prepareReaderDialog(
+      book,
+      "Project Gutenberg · " + ((book.authors || []).map((a) => a.name).filter(Boolean).join(", ") || "Auteur non renseigné"),
+      officialUrl,
+      "Source : Project Gutenberg. Les fichiers sont servis directement par la bibliothèque d'origine ; vérifiez les conditions applicables dans votre pays."
+    );
+    if (!reader) return;
+
+    addDownloadLink(reader.downloads, formats.epub, "EPUB");
+    addDownloadLink(reader.downloads, formats.pdf, "PDF");
+    addDownloadLink(reader.downloads, formats.text, "TXT");
+    if (formats.html?.url) {
+      const frame = document.createElement("iframe");
+      frame.className = "gutenberg-reader-frame";
+      frame.title = "Lecture de " + (book.title || "ce livre") + " depuis Project Gutenberg";
+      frame.src = formats.html.url;
+      frame.loading = "eager";
+      frame.referrerPolicy = "no-referrer";
+      frame.setAttribute("sandbox", "allow-same-origin allow-popups allow-popups-to-escape-sandbox");
+      frame.addEventListener("load", () => { reader.status.hidden = true; }, { once: true });
+      frame.addEventListener("error", () => {
+        reader.status.className = "reader-status reader-status-error";
+        reader.status.textContent = "Le lecteur externe n'a pas pu s'afficher ici. Utilisez la fiche officielle pour lire le livre.";
+      }, { once: true });
+      byId("readerContent").append(frame);
+      reader.status.textContent = "Chargement du livre depuis Project Gutenberg…";
+    } else {
+      reader.status.className = "reader-status";
+      reader.status.textContent = "Cette œuvre ne propose pas de format HTML pour la lecture intégrée. Les formats téléchargeables disponibles sont affichés ci-dessous ; vous pouvez aussi consulter la fiche officielle.";
+      const official = makeElement("a", "button button-primary", "Ouvrir la fiche officielle ↗");
+      official.href = officialUrl;
+      official.target = "_blank";
+      official.rel = "noopener noreferrer";
+      byId("readerContent").append(official);
+    }
+  }
   function initialiseReader() {
     const dialog = byId("readerDialog");
     if (!dialog) return;
