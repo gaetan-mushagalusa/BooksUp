@@ -1,62 +1,32 @@
-# BooksUp 2.0
+# BooksUp 3.0
 
-BooksUp est une bibliothèque numérique statique qui découvre des œuvres à partir de catalogues ouverts. Cette refonte remplace l'ancien catalogue HTML rempli de liens PDF par une recherche connectée à des API publiques.
+BooksUp 3.0 conserve intégralement l'interface et l'identité visuelle de BooksUp 2.0. Cette version améliore uniquement l'accès aux contenus : lecture intégrée des textes Wikisource, lecture des livres Project Gutenberg lorsque le format HTML est disponible et liens directs vers les fichiers proposés par la source.
 
 ## Fonctionnalités
+- Interface BooksUp 2.0 conservée.
+- Recherche dans Wikisource et Project Gutenberg via leurs catalogues publics.
+- Lecteur intégré Wikisource.
+- Lecteur intégré Project Gutenberg lorsque la source fournit un format HTML compatible.
+- Liens de téléchargement pour les formats effectivement proposés par Project Gutenberg (EPUB, PDF, TXT selon disponibilité).
+- Les fichiers sont servis par les bibliothèques d'origine ; BooksUp ne les copie ni ne les réhéberge.
+- Aucun compte, backend ou clé API privée nécessaire.
 
-- Recherche et pagination dans Wikisource en français.
-- Lecteur intégré pour afficher le texte d'une page Wikisource dans BooksUp.
-- Suggestions de couvertures et de courts extraits lorsque Wikisource les fournit.
-- Recherche dans le catalogue Project Gutenberg via Gutendex, avec langue, popularité et pagination.
-- Fiche officielle Project Gutenberg pour consulter les formats et lire le livre.
-- Pages Accueil, Bibliothèque et Explorer les thèmes, avec interface responsive.
-- Aucune clé API privée, aucun compte développeur et aucun serveur backend requis.
+## Lancer localement
+Dans le dossier du projet :
 
-## Sources de données
+    python -m http.server 8000
 
-| Source | Ce que BooksUp affiche | Lecture |
-|---|---|---|
-| Wikisource (français) | Pages, extraits et miniatures disponibles | Dans le lecteur BooksUp via l'API MediaWiki |
-| Gutendex / Project Gutenberg | Titres, auteurs, sujets, langues, couvertures et popularité | Sur la fiche officielle Project Gutenberg |
+Puis ouvrir http://localhost:8000.
 
-Voir [SOURCES-ET-DROITS.md](SOURCES-ET-DROITS.md) et la page [Sources et droits](sources-et-droits.html) avant toute publication ou réutilisation de contenu.
+## Déploiement Render
+Site statique :
+- Build command : vide.
+- Publish directory : .
+- Branch : booksup-3-preserve-design (prévisualisation) ou main après validation.
 
-## Lancer sur Windows
+## Sources et limites juridiques
+- Wikisource : https://fr.wikisource.org/
+- Project Gutenberg : https://www.gutenberg.org/
+- Gutendex : https://gutendex.com/
 
-Le plus simple est d'ouvrir le dossier dans Visual Studio Code et de lancer **Live Server** sur `index.html`.
-
-Sans extension, ouvrez un terminal dans le dossier et exécutez :
-
-```bash
-python -m http.server 8000
-```
-
-Puis ouvrez `http://localhost:8000` dans votre navigateur.
-
-Il est préférable de passer par un serveur local plutôt que d'ouvrir directement `index.html` avec `file://`, car les navigateurs peuvent bloquer certaines requêtes entre origines.
-
-## Publier sur GitHub Pages
-
-1. Envoyer le contenu de ce dossier à la racine d'un dépôt GitHub public.
-2. Dans le dépôt, ouvrir **Settings → Pages**.
-3. Choisir **Deploy from a branch**, puis la branche `main` et le dossier `/ (root)`.
-4. Enregistrer et attendre que GitHub Pages publie le site.
-
-Le fichier `index.html` est à la racine pour servir de page d'accueil.
-
-## Limites et droits
-
-- Les API publiques peuvent être indisponibles ponctuellement, modifier leurs réponses ou limiter le nombre de requêtes.
-- BooksUp ne télécharge ni ne stocke massivement les fichiers des catalogues externes.
-- Le filtre `copyright=false` de Gutendex se rapporte au statut de la collection selon le droit américain ; il ne confirme pas le statut dans tous les pays.
-- Sur Wikisource, vérifier la licence de la page source. Les textes peuvent être dans le domaine public ou soumis à une licence libre avec des conditions d'attribution et de partage à l'identique.
-- Les anciens PDF de l'archive initiale n'ont pas été copiés dans cette version : leur statut de redistribution n'était pas établi.
-
-## Fichiers principaux
-
-- `index.html` : accueil du site.
-- `bibliotheque.html` : recherche, catalogue et lecteur.
-- `Sommaire.html` : navigation thématique.
-- `script.js` : intégration des API, recherche, affichage et lecteur.
-- `style.css` : interface responsive.
-- `assets/` : logo et bannière BooksUp.
+La présence d'un livre dans un catalogue public ne signifie pas automatiquement que son téléchargement ou sa réutilisation est autorisé dans tous les pays. Les liens mènent vers les fichiers servis par les sources ; vérifiez les conditions officielles et la législation applicable à votre pays. Les œuvres Wikisource peuvent être organisées en plusieurs pages ou chapitres : la lecture intégrée affiche la page sélectionnée et conserve les liens de navigation de la source.
