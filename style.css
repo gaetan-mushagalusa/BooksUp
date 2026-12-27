@@ -1673,3 +1673,45 @@ button,a,select {
     transition-duration:.01ms !important
   }
 }
+
+
+/* BooksUp 3.0 — reader and source-hosted download enhancements.
+   The original BooksUp 2.0 visual identity and layout remain unchanged. */
+.reader-downloads {
+  display:flex;
+  flex-wrap:wrap;
+  gap:9px;
+  padding:0 25px 14px;
+  background:#fff;
+}
+.reader-downloads:empty { display:none; }
+.reader-downloads .button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:36px;
+  padding:8px 13px;
+  border-radius:9px;
+  font-size:11px;
+  text-decoration:none;
+}
+.gutenberg-reader-frame {
+  display:block;
+  width:100%;
+  height:68vh;
+  min-height:520px;
+  border:0;
+  background:#fff;
+}
+.reader-status-error {
+  color:#a33e3e;
+  background:#fff4f3;
+  border:1px solid #f4d7d4;
+  border-radius:10px;
+  margin:14px 22px;
+  padding:15px;
+}
+@media(max-width:650px) {
+  .reader-downloads { padding:0 16px 12px; }
+  .gutenberg-reader-frame { height:66vh; min-height:420px; }
+}
