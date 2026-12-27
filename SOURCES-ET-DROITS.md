@@ -1,42 +1,30 @@
-# Sources et droits — BooksUp 2.0
+# Sources et droits — BooksUp
 
-BooksUp est une interface de découverte. Cette version ne copie pas les fichiers des livres externes dans le dépôt.
+BooksUp est une interface indépendante de découverte et de lecture. Les textes, métadonnées et fichiers restent attribués aux bibliothèques d'origine.
 
-## Wikisource (lecteur intégré)
+## Wikisource
+- L'API publique de Wikisource est utilisée pour rechercher les pages et afficher le contenu de la page sélectionnée dans le lecteur BooksUp.
+- Selon l'œuvre, les textes peuvent être dans le domaine public ou sous une licence libre.
+- Vérifiez la licence, l'attribution et les conditions de réutilisation sur chaque page source.
+- Certaines œuvres sont réparties en plusieurs pages ou chapitres. Les liens et le sommaire Wikisource permettent de poursuivre la lecture.
+- BooksUp ne fabrique pas de lien de téléchargement lorsqu'un fichier officiel n'est pas fourni par la source.
 
-- API : `https://fr.wikisource.org/w/api.php`
-- Utilisation : recherche de pages et récupération du rendu HTML pour l'afficher dans le lecteur BooksUp.
-- Accès : API publique, sans clé API ; les requêtes de navigateur utilisent le paramètre CORS `origin=*`.
-- Droits : les textes Wikisource sont publiés sous domaine public ou sous une licence libre compatible, notamment CC BY-SA selon l'œuvre. Le statut exact doit être vérifié sur la page de chaque texte. BooksUp affiche un crédit et un lien vers cette page.
-- Le lecteur nettoie le HTML reçu et retire les scripts, formulaires et contenus intégrés non nécessaires avant affichage.
+## Project Gutenberg / Gutendex
+- Gutendex sert à rechercher les ouvrages et leurs métadonnées.
+- BooksUp ouvre dans son lecteur les formats HTML disponibles.
+- Les formats EPUB, PDF et TXT ne sont proposés que si l'API les annonce effectivement ; les liens conduisent directement aux fichiers hébergés par Project Gutenberg.
+- BooksUp ne copie pas et ne réhéberge pas ces fichiers.
+- Le filtre copyright=false de Gutendex correspond au statut américain et ne garantit pas le statut juridique dans tous les pays. Vérifiez les conditions de Project Gutenberg et le droit applicable dans votre pays.
 
-## Project Gutenberg / Gutendex (catalogue externe)
+## Principes
+1. Garder l'attribution et un lien vers la source d'origine.
+2. Ne proposer que les formats annoncés par la source.
+3. Ne pas présenter l'accès gratuit comme une autorisation universelle de redistribution.
+4. Ne pas héberger de copies de livres dont les droits ne sont pas établis.
+5. En cas de doute, consulter la fiche officielle.
 
-- API catalogue : `https://gutendex.com/books/`
-- Collection : catalogue Project Gutenberg, avec recherche, langues, auteurs, sujets, couvertures et pagination.
-- Accès : Gutendex est consultable sans clé API.
-- Utilisation dans BooksUp : affichage des métadonnées et d'une couverture typographique créée par BooksUp, puis lien vers la fiche officielle `https://www.gutenberg.org/ebooks/ID`.
-- BooksUp ne réalise pas de téléchargement en masse, ne copie pas les fichiers Gutenberg dans le dépôt et ne fait pas de liens profonds en masse vers leurs fichiers.
-- Project Gutenberg précise que la situation des droits peut varier selon le pays. Le filtre `copyright=false` de Gutendex correspond au statut du catalogue au regard du droit américain et ne vaut pas confirmation juridique pour tous les pays.
-
-## Open Library
-
-Open Library n'est pas branché comme source de résultats dans cette version. Sa documentation précise que ses API publiques ne sont pas prévues pour servir de base de données massive à des services tiers et demande de mettre en cache les recherches, d'identifier l'application et de respecter les limites de requêtes. Les couvertures sont prévues pour être affichées depuis `covers.openlibrary.org`, pas aspirées en masse.
-
-## Principes de BooksUp
-
-1. Toujours conserver un lien vers la fiche source de l'œuvre.
-2. Vérifier le statut de licence de chaque œuvre avant toute copie ou redistribution du fichier.
-3. Ne pas présenter un accès gratuit à la lecture comme une autorisation universelle de republier le fichier.
-4. Ne jamais ajouter à GitHub des fichiers d'origine incertaine ou protégés sans autorisation.
-
-## Références officielles
-
-- [Wikisource — politique de droit d'auteur (français)](https://fr.wikisource.org/wiki/Wikisource:CR)
-- [Wikisource — politique de réutilisation](https://en.wikisource.org/wiki/Wikisource:REUSE)
-- [Documentation MediaWiki — requêtes CORS](https://www.mediawiki.org/wiki/API:Cross-site_requests)
-- [Gutendex — API](https://gutendex.com/)
-- [Project Gutenberg — conditions d'utilisation](https://www.gutenberg.org/policy/terms_of_use.html)
-- [Project Gutenberg — permissions et licences](https://www.gutenberg.org/policy/permission.html)
-- [Open Library — API et règles d'utilisation](https://openlibrary.org/developers/api)
-- [Open Library — Covers API](https://openlibrary.org/dev/docs/api/covers)
+## Références
+- Wikisource : https://fr.wikisource.org/
+- Project Gutenberg — conditions : https://www.gutenberg.org/policy/terms_of_use.html
+- Project Gutenberg — permissions : https://www.gutenberg.org/policy/permission.html
+- Gutendex : https://gutendex.com/
