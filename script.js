@@ -423,6 +423,14 @@
       "Source : Wikisource. La licence et les possibilités de téléchargement sont précisées sur la page originale."
     );
     if (!reader) return;
+    const exportUrl = new URL("https://ws-export.wmcloud.org/");
+    exportUrl.searchParams.set("page", title);
+    exportUrl.searchParams.set("lang", "fr");
+    const exportLink = makeElement("a", "button button-outline", "Exporter le livre (EPUB / PDF) ↗");
+    exportLink.href = exportUrl.href;
+    exportLink.target = "_blank";
+    exportLink.rel = "noopener noreferrer";
+    if (reader.downloads) reader.downloads.append(exportLink);
     try {
       let html = readerCache.get(title);
       if (!html) {
