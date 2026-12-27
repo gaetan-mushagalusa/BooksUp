@@ -78,7 +78,7 @@
     info.append(make("p", "book-author", getAuthors(book)));
     if (book.description) info.append(make("p", "book-description", book.description));
     const actions = make("div", "book-actions");
-    actions.append(makeButton("Voir les options", "button-primary", () => openBookModal(book)));
+    if ($("bookModal")) actions.append(makeButton("Voir les options", "button-primary", () => openBookModal(book))); else actions.append(makeLink("Découvrir ↗", "bibliotheque.html?source=" + book.source + "&q=" + encodeURIComponent(book.title), "button-primary"));
     if (book.source === "wikisource") {
       actions.append(makeButton("Lire", "button-secondary", () => openReader(book)));
     } else {
@@ -111,7 +111,7 @@
     if (!response.ok) throw new Error("Wikisource est momentanément indisponible (" + response.status + ").");
     const data = await response.json();
     if (data.error) throw new Error(data.error.info || "Erreur Wikisource.");
-    return { books:normaliseWiki(data).map((page) => ({ source:"wikisource", title:page.title, description:page.extract || "", cover:page.thumbnail?.source || "", pageid:page.pageid })), continuation:data.continue || null };
+    return { books:normaliseWiki(data).map((page) => ({ source:"wikisource", title:page.title, description:page.extract || "", cover:safeExternal(page.thumbnail?.source || "", ["wikimedia.org"]) || "", pageid:page.pageid })), continuation:data.continue || null };
   }
   async function searchGutenberg(query, language, sort, page, signal) {
     const p = new URLSearchParams({ page:String(page), sort:sort, copyright:"false" });
