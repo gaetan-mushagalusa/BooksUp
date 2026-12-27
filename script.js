@@ -1,418 +1,352 @@
-/* BooksUp 2.0 — catalogues publics, recherche et lecteur Wikisource. */
+/* BooksUp 3.0 — discovery, full-text reading and source-linked formats. */
 (() => {
   "use strict";
-
-  const API = {
-    wikisource: "https://fr.wikisource.org/w/api.php",
-    gutenberg: "https://gutendex.com/books/"
-  };
+  const WIKI_API = "https://fr.wikisource.org/w/api.php";
   const WIKI_ORIGIN = "https://fr.wikisource.org";
-  const state = {
-    source: "wikisource",
-    query: "roman",
-    language: "fr",
-    sort: "popular",
-    continuation: null,
-    nextUrl: null,
-    busy: false,
-    controller: null
+  const GUTENBERG_API = "https://gutendex.com/books/";
+  const state = { source:"wikisource", query:"roman", language:"fr", sort:"popular", wikiContinue:null, gutenbergPage:1, next:null, controller:null, busy:false };
+  const $ = (id) => document.getElementById(id);
+  const text = (value) => String(value ?? "");
+  const escapeHTML = (value) => text(value).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const safeExternal = (raw, hosts) => {
+    try {
+      const url = new URL(raw);
+      if (url.protocol !== "https:" || !hosts.some((host) => url.hostname === host || url.hostname.endsWith("." + host))) return null;
+      return url.href;
+    } catch { return null; }
   };
-  const readerCache = new Map();
-
-  const byId = (id) => document.getElementById(id);
-  const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  })[char]);
-
-  function initialiseMenu() {
-    const toggle = byId("menuToggle");
-    const nav = byId("primaryNav");
-    if (!toggle || !nav) return;
-    toggle.addEventListener("click", () => {
+  const make = (tag, className, value) => {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (value !== undefined) el.textContent = value;
+    return el;
+  };
+  function initMenu() {
+    const button = $("menuToggle"), nav = $("primaryNav");
+    if (!button || !nav) return;
+    button.addEventListener("click", () => {
       const open = nav.classList.toggle("open");
-      toggle.setAttribute("aria-expanded", String(open));
-      toggle.textContent = open ? "×" : "☰";
+      button.setAttribute("aria-expanded", String(open));
+      button.textContent = open ? "×" : "☰";
     });
   }
-
-  function makeElement(tag, className, text) {
-    const element = document.createElement(tag);
-    if (className) element.className = className;
-    if (text !== undefined) element.textContent = text;
-    return element;
+  function wikisourceUrl(title) {
+    return WIKI_ORIGIN + "/wiki/" + encodeURIComponent(text(title).replaceAll(" ", "_"));
   }
-
-  function normalisePageCollection(data) {
-    const raw = data?.query?.pages;
-    const pages = Array.isArray(raw) ? raw : Object.values(raw || {});
-    return pages.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+  function getAuthors(book) {
+    if (book.source === "gutenberg") return (book.authors || []).map((a) => a.name).filter(Boolean).join(", ") || "Auteur non renseigné";
+    return book.author || "Œuvre de la collection Wikisource";
   }
-
-  function createCover(title, imageUrl, source) {
-    const cover = makeElement("div", "book-cover");
-    if (imageUrl) {
-      const image = makeElement("img");
-      image.src = imageUrl;
-      image.alt = `Couverture ou illustration associée à ${title}`;
-      image.loading = "lazy";
-      image.referrerPolicy = "no-referrer";
-      image.addEventListener("error", () => {
-        image.remove();
-        cover.append(createPlaceholder(title, source));
-      }, { once: true });
-      cover.append(image);
+  function coverElement(book, large) {
+    const wrap = make("div", large ? "modal-cover" : "book-cover");
+    if (book.cover) {
+      const img = make("img");
+      img.src = book.cover;
+      img.alt = "Couverture de " + book.title;
+      img.loading = "lazy";
+      img.referrerPolicy = "no-referrer";
+      img.addEventListener("error", () => { img.remove(); wrap.append(placeholder(book)); }, { once:true });
+      wrap.append(img);
+    } else wrap.append(placeholder(book));
+    return wrap;
+  }
+  function placeholder(book) {
+    const el = make("div", "cover-placeholder");
+    el.append(make("span", "cover-mark", "✦"), make("strong", "", book.title), make("small", "", book.source === "gutenberg" ? "Project Gutenberg" : "Wikisource"));
+    return el;
+  }
+  function makeButton(label, className, onClick) {
+    const b = make("button", "button " + className, label);
+    b.type = "button";
+    b.addEventListener("click", onClick);
+    return b;
+  }
+  function makeLink(label, href, className) {
+    const a = make("a", "button " + className, label);
+    a.href = href;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    return a;
+  }
+  function renderCard(book) {
+    const card = make("article", "book-card");
+    const cover = coverElement(book, false);
+    card.append(cover);
+    const info = make("div", "book-info");
+    info.append(make("span", "book-source", book.source === "wikisource" ? "Wikisource · lecture intégrée" : "Project Gutenberg · formats disponibles"));
+    info.append(make("h3", "", book.title));
+    info.append(make("p", "book-author", getAuthors(book)));
+    if (book.description) info.append(make("p", "book-description", book.description));
+    const actions = make("div", "book-actions");
+    actions.append(makeButton("Voir les options", "button-primary", () => openBookModal(book)));
+    if (book.source === "wikisource") {
+      actions.append(makeButton("Lire", "button-secondary", () => openReader(book)));
     } else {
-      cover.append(createPlaceholder(title, source));
-    }
-    return cover;
-  }
-
-  function createPlaceholder(title, source) {
-    const wrapper = makeElement("div", "cover-placeholder");
-    const mark = makeElement("span", "cover-mark", source === "wikisource" ? "✦" : "◈");
-    const titleNode = makeElement("strong", "", title);
-    const label = makeElement("small", "", source === "wikisource" ? "Texte libre" : "Livre numérique");
-    wrapper.append(mark, titleNode, label);
-    return wrapper;
-  }
-
-  function createBookCard(book, source, compact = false) {
-    const card = makeElement("article", "book-card");
-    const title = book.title || "Titre non renseigné";
-    const author = source === "gutenberg"
-      ? (book.authors || []).map((person) => person.name).filter(Boolean).join(", ") || "Auteur non renseigné"
-      : "Œuvre de la collection Wikisource";
-    // Gutenberg's ebook files stay behind its official book page.
-    // Its cards therefore use a typographic cover instead of hotlinking hosted files.
-    const coverUrl = source === "wikisource" ? book.thumbnail?.source : null;
-
-    card.append(createCover(title, coverUrl, source));
-    const info = makeElement("div", "book-info");
-    info.append(makeElement("span", "book-source", source === "wikisource" ? "Wikisource · lecture intégrée" : "Project Gutenberg · catalogue"));
-    info.append(makeElement("h3", "", title));
-    info.append(makeElement("p", "book-author", author));
-
-    const description = source === "gutenberg"
-      ? (book.summaries || []).join(" ")
-      : (book.extract || "Texte référencé dans la bibliothèque libre Wikisource.");
-    if (!compact && description) info.append(makeElement("p", "book-description", description));
-
-    const actions = makeElement("div", "book-actions");
-    if (source === "wikisource") {
-      const readButton = makeElement("button", "button button-primary", "Lire dans BooksUp");
-      readButton.type = "button";
-      readButton.addEventListener("click", () => {
-        if (compact) window.location.href = `bibliotheque.html?source=wikisource&q=${encodeURIComponent(title)}`;
-        else openWikisourceReader(book);
-      });
-      actions.append(readButton);
-      if (!compact) {
-        const sourceLink = makeElement("a", "button button-outline", "Fiche source ↗");
-        sourceLink.href = wikisourcePageUrl(title);
-        sourceLink.target = "_blank";
-        sourceLink.rel = "noopener noreferrer";
-        actions.append(sourceLink);
-      }
-    } else {
-      const sourceLink = makeElement("a", "button button-primary", "Ouvrir le livre ↗");
-      sourceLink.href = `https://www.gutenberg.org/ebooks/${encodeURIComponent(book.id)}`;
-      sourceLink.target = "_blank";
-      sourceLink.rel = "noopener noreferrer";
-      actions.append(sourceLink);
+      const html = pickFormat(book.formats, ["text/html", "application/xhtml+xml"]);
+      if (html) actions.append(makeButton("Lire le livre", "button-secondary", () => openReader(book)));
     }
     info.append(actions);
     card.append(info);
     return card;
   }
-
-  function wikisourcePageUrl(title) {
-    return `${WIKI_ORIGIN}/wiki/${encodeURIComponent(String(title).replaceAll(" ", "_"))}`;
-  }
-
-  async function requestWikisource(query, limit = 24, continuation = null, signal = undefined) {
-    const params = new URLSearchParams({
-      action: "query",
-      generator: "search",
-      gsrsearch: query || "roman",
-      gsrnamespace: "0",
-      gsrlimit: String(limit),
-      prop: "pageimages|extracts",
-      piprop: "thumbnail",
-      pithumbsize: "420",
-      exintro: "1",
-      explaintext: "1",
-      exsentences: "2",
-      format: "json",
-      formatversion: "2",
-      origin: "*"
-    });
-    if (continuation) {
-      Object.entries(continuation).forEach(([key, value]) => params.set(key, value));
-    }
-    const response = await fetch(`${API.wikisource}?${params}`, { signal, headers: { Accept: "application/json" } });
-    if (!response.ok) throw new Error(`Wikisource a répondu avec le code ${response.status}.`);
-    const data = await response.json();
-    if (data.error) throw new Error(data.error.info || "Erreur de l'API Wikisource.");
-    return { books: normalisePageCollection(data), continuation: data.continue || null };
-  }
-
-  async function requestGutenberg(query, language, sort, page = 1, signal = undefined) {
-    const params = new URLSearchParams({ page: String(page), sort, copyright: "false" });
-    if (query) params.set("search", query);
-    if (language && language !== "all") params.set("languages", language);
-    const response = await fetch(`${API.gutenberg}?${params}`, { signal, headers: { Accept: "application/json" } });
-    if (!response.ok) throw new Error(`Gutendex a répondu avec le code ${response.status}.`);
-    const data = await response.json();
-    return { books: data.results || [], nextUrl: data.next || null, count: data.count || 0 };
-  }
-
-  function setLoading(isLoading, message = "Recherche dans le catalogue…") {
-    const status = byId("catalogStatus");
-    const more = byId("loadMore");
-    if (status && isLoading) {
-      status.hidden = false;
-      status.className = "catalog-status";
-      status.replaceChildren(makeElement("span", "spinner"), document.createTextNode(message));
-    }
-    if (more) more.disabled = isLoading;
-  }
-
-  function displayError(error) {
-    const status = byId("catalogStatus");
-    if (!status) return;
-    status.hidden = false;
-    status.className = "catalog-status error";
-    status.textContent = `${error.message || "La connexion au catalogue a échoué."} Vérifiez votre connexion Internet puis réessayez.`;
-    const more = byId("loadMore");
-    if (more) more.hidden = true;
-  }
-
-  function renderCards(books, source, append = false) {
-    const grid = byId("booksGrid");
+  function renderCards(books, append) {
+    const grid = $("booksGrid");
     if (!grid) return;
     if (!append) grid.replaceChildren();
     if (!books.length && !append) {
-      const empty = makeElement("div", "empty-state");
-      empty.append(makeElement("strong", "", "Aucun résultat pour cette recherche."));
-      empty.append(makeElement("span", "", "Essayez un autre titre, un autre auteur ou une autre suggestion."));
+      const empty = make("div", "status", "Aucun résultat. Essayez un autre titre ou une autre recherche.");
       grid.append(empty);
       return;
     }
-    books.forEach((book) => grid.append(createBookCard(book, source)));
+    books.forEach((book) => grid.append(renderCard(book)));
   }
-
+  function normaliseWiki(data) {
+    const pages = data?.query?.pages;
+    return Array.isArray(pages) ? pages : Object.values(pages || {});
+  }
+  async function searchWiki(query, continuation, signal) {
+    const p = new URLSearchParams({ action:"query", generator:"search", gsrsearch:query || "roman", gsrnamespace:"0", gsrlimit:"24", prop:"pageimages|extracts", piprop:"thumbnail", pithumbsize:"420", exintro:"1", explaintext:"1", exsentences:"3", format:"json", formatversion:"2", origin:"*" });
+    if (continuation) Object.entries(continuation).forEach(([k,v]) => p.set(k,v));
+    const response = await fetch(WIKI_API + "?" + p, { signal, headers:{Accept:"application/json"} });
+    if (!response.ok) throw new Error("Wikisource est momentanément indisponible (" + response.status + ").");
+    const data = await response.json();
+    if (data.error) throw new Error(data.error.info || "Erreur Wikisource.");
+    return { books:normaliseWiki(data).map((page) => ({ source:"wikisource", title:page.title, description:page.extract || "", cover:page.thumbnail?.source || "", pageid:page.pageid })), continuation:data.continue || null };
+  }
+  async function searchGutenberg(query, language, sort, page, signal) {
+    const p = new URLSearchParams({ page:String(page), sort:sort, copyright:"false" });
+    if (query) p.set("search", query);
+    if (language && language !== "all") p.set("languages", language);
+    const response = await fetch(GUTENBERG_API + "?" + p, { signal, headers:{Accept:"application/json"} });
+    if (!response.ok) throw new Error("Project Gutenberg est momentanément indisponible (" + response.status + ").");
+    const data = await response.json();
+    return { books:(data.results || []).map((b) => ({ source:"gutenberg", id:b.id, title:b.title || "Titre non renseigné", authors:b.authors || [], description:(b.summaries || []).join(" ") || (b.subjects || []).slice(0,5).join(" · "), cover:b.formats?.["image/jpeg"] || "", languages:b.languages || [], downloads:b.download_count || 0, formats:b.formats || {}, subjects:b.subjects || [] })), next:data.next || null, count:data.count || 0 };
+  }
+  function pickFormat(formats, types) {
+    if (!formats) return null;
+    const entries = Object.entries(formats);
+    for (const type of types) {
+      const match = entries.find(([mime,url]) => mime.toLowerCase().startsWith(type.toLowerCase()));
+      if (match) {
+        const url = safeExternal(match[1], ["gutenberg.org"]);
+        if (url) return { mime:match[0], url };
+      }
+    }
+    return null;
+  }
+  function formatLinks(book) {
+    const choices = [
+      ["application/epub+zip","EPUB"],
+      ["application/pdf","PDF"],
+      ["text/plain","Texte TXT"],
+      ["text/html","HTML"]
+    ];
+    return choices.map(([type,label]) => {
+      const f = pickFormat(book.formats, [type]);
+      return f ? { label, ...f } : null;
+    }).filter(Boolean);
+  }
+  function openBookModal(book) {
+    const modal = $("bookModal");
+    if (!modal) return;
+    $("modalCover").replaceChildren(coverElement(book, true).firstElementChild || placeholder(book));
+    $("modalSource").textContent = book.source === "gutenberg" ? "PROJECT GUTENBERG" : "WIKISOURCE";
+    $("modalTitle").textContent = book.title;
+    $("modalAuthor").textContent = getAuthors(book);
+    $("modalDescription").textContent = book.description || "Aucune description détaillée n'est disponible auprès de la source.";
+    const meta = $("modalMeta");
+    meta.replaceChildren();
+    if (book.source === "gutenberg") {
+      (book.languages || []).forEach((lang) => meta.append(make("span", "", lang.toUpperCase())));
+      if (book.downloads) meta.append(make("span", "", book.downloads.toLocaleString("fr-FR") + " téléchargements recensés"));
+      if (book.subjects?.length) meta.append(make("span", "", book.subjects.slice(0,2).join(" · ")));
+    } else meta.append(make("span", "", "Texte de Wikisource"), make("span", "", "Lecture intégrée selon disponibilité"));
+    const actions = $("modalActions");
+    actions.replaceChildren();
+    if (book.source === "wikisource") {
+      actions.append(makeButton("Lire dans BooksUp →", "button-primary", () => openReader(book)));
+      actions.append(makeLink("Consulter la source ↗", wikisourceUrl(book.title), "button-secondary"));
+      $("modalLegal").textContent = "La lecture intégrée affiche le contenu de la page Wikisource sélectionnée. Pour un ouvrage composé de plusieurs pages ou chapitres, utilisez également le sommaire et les liens de l'œuvre sur la source originale. Vérifiez la licence affichée sur cette page.";
+    } else {
+      const html = pickFormat(book.formats, ["text/html", "application/xhtml+xml"]);
+      if (html) actions.append(makeButton("Lire le livre complet →", "button-primary", () => openReader(book)));
+      const files = formatLinks(book);
+      files.filter((f) => f.label !== "HTML").forEach((f) => actions.append(makeLink("Télécharger " + f.label, f.url, "button-secondary")));
+      actions.append(makeLink("Fiche officielle ↗", "https://www.gutenberg.org/ebooks/" + book.id, "button-secondary"));
+      $("modalLegal").textContent = "Les formats sont fournis directement par Project Gutenberg : BooksUp ne copie ni ne réhéberge les fichiers. Le filtre du catalogue concerne le statut au regard du droit américain ; il ne confirme pas automatiquement le statut dans votre pays. Vérifiez les conditions officielles avant tout téléchargement ou réutilisation.";
+    }
+    modal.hidden = false;
+    document.body.style.overflow = "hidden";
+    $("closeBookModal").focus();
+  }
+  function closeBookModal() {
+    const modal = $("bookModal");
+    if (modal) modal.hidden = true;
+    document.body.style.overflow = "";
+  }
+  function openReader(book) {
+    const params = new URLSearchParams({ source:book.source, title:book.title });
+    if (book.source === "gutenberg") {
+      params.set("id", String(book.id));
+      const html = pickFormat(book.formats, ["text/html", "application/xhtml+xml"]);
+      if (html) params.set("url", html.url);
+      const dl = pickFormat(book.formats, ["application/epub+zip", "application/pdf", "text/plain"]);
+      if (dl) params.set("download", dl.url);
+      params.set("author", getAuthors(book));
+    }
+    window.location.href = "reader.html?" + params.toString();
+  }
   function updateSourceUI() {
-    document.querySelectorAll(".source-tab").forEach((button) => {
-      const active = button.dataset.source === state.source;
-      button.classList.toggle("active", active);
-      button.setAttribute("aria-pressed", String(active));
+    document.querySelectorAll(".source-tab").forEach((b) => {
+      const active = b.dataset.source === state.source;
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-pressed", String(active));
     });
     const gutenberg = state.source === "gutenberg";
-    const languageGroup = byId("languageFilterGroup");
-    const sortGroup = byId("sortFilterGroup");
-    const note = byId("sourceNote");
-    const title = byId("resultsTitle");
-    if (languageGroup) languageGroup.hidden = !gutenberg;
-    if (sortGroup) sortGroup.hidden = !gutenberg;
-    if (note) note.textContent = gutenberg
-      ? "Ce catalogue renvoie vers la fiche officielle de chaque livre ; BooksUp ne réhéberge pas les fichiers Gutenberg."
-      : "Les textes affichés ici sont consultables dans le lecteur BooksUp. Consultez la page source pour vérifier la licence de chaque œuvre.";
-    if (title) title.textContent = gutenberg ? "Catalogue Project Gutenberg" : "Textes à découvrir";
+    if ($("languageFilterGroup")) $("languageFilterGroup").hidden = !gutenberg;
+    if ($("sortFilterGroup")) $("sortFilterGroup").hidden = !gutenberg;
+    if ($("resultsTitle")) $("resultsTitle").textContent = gutenberg ? "Livres Project Gutenberg" : "Textes Wikisource";
+    if ($("sourceNote")) $("sourceNote").textContent = gutenberg ? "Les formats disponibles sont fournis par Project Gutenberg. Leur statut juridique peut varier selon le pays." : "Les textes sont consultés via Wikisource. Vérifiez les informations de licence de chaque œuvre.";
   }
-
-  async function runSearch({ append = false } = {}) {
+  function setStatus(message, isError) {
+    const el = $("catalogStatus");
+    if (!el) return;
+    el.hidden = !message;
+    el.textContent = message || "";
+    el.className = isError ? "status error" : "status";
+  }
+  async function runSearch(append) {
+    append = Boolean(append);
     if (state.busy && append) return;
-    const input = byId("searchInput");
-    const resultCount = byId("resultCount");
-    const more = byId("loadMore");
-    state.query = input ? input.value.trim() : state.query;
-    state.busy = true;
-    if (!append) {
-      state.continuation = null;
-      state.nextUrl = null;
-      if (more) more.hidden = true;
-    }
     if (state.controller) state.controller.abort();
     const controller = new AbortController();
     state.controller = controller;
-    setLoading(true, append ? "Chargement de la suite…" : "Recherche dans la bibliothèque…");
-
+    state.busy = true;
+    state.query = $("searchInput") ? $("searchInput").value.trim() : state.query;
+    if (!append) {
+      state.wikiContinue = null;
+      state.gutenbergPage = 1;
+      state.next = null;
+      if ($("loadMore")) $("loadMore").hidden = true;
+    }
+    setStatus(append ? "Chargement de la suite…" : "Recherche dans le catalogue…", false);
     try {
       if (state.source === "wikisource") {
-        const response = await requestWikisource(state.query || "roman", 24, append ? state.continuation : null, controller.signal);
-        renderCards(response.books, "wikisource", append);
-        state.continuation = response.continuation;
-        if (resultCount) resultCount.textContent = `${response.books.length} résultat(s) affiché(s) dans cette page de recherche.`;
-        if (more) more.hidden = !state.continuation;
+        const result = await searchWiki(state.query || "roman", append ? state.wikiContinue : null, controller.signal);
+        renderCards(result.books, append);
+        state.wikiContinue = result.continuation;
+        if ($("resultCount")) $("resultCount").textContent = result.books.length + " résultat(s) dans cette page de recherche.";
+        if ($("loadMore")) $("loadMore").hidden = !state.wikiContinue;
       } else {
-        const nextPage = append ? (state.pageNumber || 1) + 1 : 1;
-        const response = await requestGutenberg(state.query, state.language, state.sort, nextPage, controller.signal);
-        renderCards(response.books, "gutenberg", append);
-        state.pageNumber = nextPage;
-        state.nextUrl = response.nextUrl;
-        if (resultCount) resultCount.textContent = `${response.count.toLocaleString("fr-FR")} ouvrage(s) dans les résultats correspondants.`;
-        if (more) more.hidden = !state.nextUrl;
+        const page = append ? state.gutenbergPage + 1 : 1;
+        const result = await searchGutenberg(state.query, state.language, state.sort, page, controller.signal);
+        renderCards(result.books, append);
+        state.gutenbergPage = page;
+        state.next = result.next;
+        if ($("resultCount")) $("resultCount").textContent = result.count.toLocaleString("fr-FR") + " ouvrage(s) correspondant à la recherche.";
+        if ($("loadMore")) $("loadMore").hidden = !state.next;
       }
-      const status = byId("catalogStatus");
-      if (status) { status.hidden = true; status.textContent = ""; }
+      setStatus("", false);
     } catch (error) {
-      if (error.name !== "AbortError") displayError(error);
+      if (error.name !== "AbortError") setStatus((error.message || "Une erreur est survenue.") + " Vérifiez votre connexion et réessayez.", true);
     } finally {
       if (state.controller === controller) {
         state.busy = false;
-        if (more) more.disabled = false;
+        if ($("loadMore")) $("loadMore").disabled = false;
       }
     }
   }
-
-  function initialiseLibrary() {
-    const form = byId("searchForm");
-    if (!form) return;
-    const params = new URLSearchParams(window.location.search);
+  function initLibrary() {
+    if (!$("searchForm")) return;
+    const params = new URLSearchParams(location.search);
     state.source = params.get("source") === "gutenberg" ? "gutenberg" : "wikisource";
     state.query = params.get("q") ?? "roman";
     state.language = params.get("lang") || "fr";
     state.sort = params.get("sort") || "popular";
-    byId("searchInput").value = state.query;
-    byId("languageFilter").value = ["fr", "en", "all"].includes(state.language) ? state.language : "fr";
-    byId("sortFilter").value = ["popular", "ascending", "descending"].includes(state.sort) ? state.sort : "popular";
+    $("searchInput").value = state.query;
+    $("languageFilter").value = ["fr","en","all"].includes(state.language) ? state.language : "fr";
+    $("sortFilter").value = ["popular","ascending","descending"].includes(state.sort) ? state.sort : "popular";
     updateSourceUI();
-
-    form.addEventListener("submit", (event) => { event.preventDefault(); runSearch(); });
-    document.querySelectorAll(".source-tab").forEach((button) => button.addEventListener("click", () => {
-      if (state.source === button.dataset.source) return;
-      state.source = button.dataset.source;
+    $("searchForm").addEventListener("submit", (e) => { e.preventDefault(); runSearch(false); });
+    document.querySelectorAll(".source-tab").forEach((b) => b.addEventListener("click", () => {
+      if (state.source === b.dataset.source) return;
+      state.source = b.dataset.source;
       updateSourceUI();
-      runSearch();
+      runSearch(false);
     }));
-    document.querySelectorAll("[data-query]").forEach((button) => button.addEventListener("click", () => {
-      byId("searchInput").value = button.dataset.query;
-      runSearch();
-    }));
-    byId("languageFilter").addEventListener("change", (event) => { state.language = event.target.value; runSearch(); });
-    byId("sortFilter").addEventListener("change", (event) => { state.sort = event.target.value; runSearch(); });
-    byId("loadMore").addEventListener("click", () => runSearch({ append: true }));
-    initialiseReader();
-    runSearch();
+    document.querySelectorAll("[data-query]").forEach((b) => b.addEventListener("click", () => { $("searchInput").value = b.dataset.query; runSearch(false); }));
+    $("languageFilter").addEventListener("change", (e) => { state.language = e.target.value; runSearch(false); });
+    $("sortFilter").addEventListener("change", (e) => { state.sort = e.target.value; runSearch(false); });
+    $("loadMore").addEventListener("click", () => runSearch(true));
+    $("closeBookModal").addEventListener("click", closeBookModal);
+    $("bookModal").addEventListener("click", (e) => { if (e.target === $("bookModal")) closeBookModal(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeBookModal(); });
+    runSearch(false);
   }
-
-  function safeWikisourceHTML(html) {
+  function safeWikisourceFragment(html) {
     const parsed = new DOMParser().parseFromString(html, "text/html");
     const root = parsed.querySelector(".mw-parser-output") || parsed.body;
-    root.querySelectorAll(".mw-editsection, .noprint, .metadata, .mw-cite-backlink, .reference, .toc, .navbox, .catlinks, .portal, .printfooter, script, style, iframe, object, embed, form, input, button, video, audio").forEach((node) => node.remove());
-    const allowed = new Set(["P", "DIV", "SPAN", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE", "EM", "STRONG", "B", "I", "U", "A", "UL", "OL", "LI", "TABLE", "THEAD", "TBODY", "TFOOT", "TR", "TH", "TD", "HR", "BR", "SUP", "SUB", "PRE", "CODE", "IMG", "DL", "DT", "DD", "FIGURE", "FIGCAPTION"]);
-    Array.from(root.querySelectorAll("*" )).forEach((node) => {
-      if (!node.isConnected) return;
-      if (!allowed.has(node.tagName)) {
-        node.replaceWith(...node.childNodes);
-        return;
-      }
-      Array.from(node.attributes).forEach((attribute) => {
-        const name = attribute.name.toLowerCase();
-        if (!["class", "href", "src", "alt", "title", "colspan", "rowspan"].includes(name)) node.removeAttribute(attribute.name);
-      });
-      if (node.tagName === "A") {
-        const raw = node.getAttribute("href") || "";
-        if (/^\s*javascript:/i.test(raw)) node.removeAttribute("href");
-        else if (raw) {
-          try {
-            const safeUrl = new URL(raw, WIKI_ORIGIN);
-            if (!["http:", "https:"].includes(safeUrl.protocol)) throw new Error("URL non autorisée");
-            node.href = safeUrl.href;
-            node.target = "_blank";
-            node.rel = "noopener noreferrer";
-          } catch { node.removeAttribute("href"); }
+    root.querySelectorAll("script,style,iframe,object,embed,form,input,button,video,audio,.mw-editsection,.noprint,.metadata,.reference,.toc,.navbox,.catlinks,.printfooter").forEach((n) => n.remove());
+    const allowed = new Set(["P","DIV","SPAN","H1","H2","H3","H4","H5","H6","BLOCKQUOTE","EM","STRONG","B","I","U","A","UL","OL","LI","TABLE","THEAD","TBODY","TFOOT","TR","TH","TD","HR","BR","SUP","SUB","PRE","CODE","IMG","DL","DT","DD","FIGURE","FIGCAPTION"]);
+    const walk = (node) => {
+      Array.from(node.children || []).forEach((child) => {
+        walk(child);
+        if (!allowed.has(child.tagName)) {
+          child.replaceWith(...child.childNodes);
+          return;
         }
-      }
-      if (node.tagName === "IMG") {
-        const raw = node.getAttribute("src") || "";
-        try {
-          const url = new URL(raw, WIKI_ORIGIN);
-          if (url.protocol !== "https:") node.remove();
-          else node.src = url.href;
-        } catch { node.remove(); }
-        node.loading = "lazy";
-        node.removeAttribute("srcset");
-      }
-    });
-    const container = document.createElement("div");
-    Array.from(root.childNodes).forEach((node) => container.append(document.importNode(node, true)));
-    return container;
+        Array.from(child.attributes).forEach((attr) => {
+          if (!["class","href","src","alt","title","colspan","rowspan"].includes(attr.name.toLowerCase())) child.removeAttribute(attr.name);
+        });
+        if (child.tagName === "A") {
+          const raw = child.getAttribute("href") || "";
+          if (/^\s*javascript:/i.test(raw)) child.removeAttribute("href");
+          else if (raw) {
+            try {
+              const url = new URL(raw, WIKI_ORIGIN);
+              if (!["https:","http:"].includes(url.protocol)) throw new Error();
+              child.href = url.href;
+              child.target = "_blank";
+              child.rel = "noopener noreferrer";
+            } catch { child.removeAttribute("href"); }
+          }
+        }
+        if (child.tagName === "IMG") {
+          try {
+            const url = new URL(child.getAttribute("src") || "", WIKI_ORIGIN);
+            if (url.protocol !== "https:" || !url.hostname.endsWith("wikimedia.org")) throw new Error();
+            child.src = url.href;
+          } catch { child.remove(); }
+          child.loading = "lazy";
+          child.removeAttribute("srcset");
+        }
+      });
+    };
+    walk(root);
+    const fragment = document.createDocumentFragment();
+    Array.from(root.childNodes).forEach((n) => fragment.append(document.importNode(n, true)));
+    return fragment;
   }
-
-  async function openWikisourceReader(book) {
-    const dialog = byId("readerDialog");
-    if (!dialog) return;
-    const title = book.title || "Lecture";
-    byId("readerTitle").textContent = title;
-    byId("readerMeta").textContent = "Texte consulté via l'API publique de Wikisource";
-    byId("readerCredit").textContent = "Source : Wikisource. Le statut de réutilisation et la licence sont indiqués sur la page originale.";
-    byId("readerSourceLink").href = wikisourcePageUrl(title);
-    byId("readerContent").replaceChildren();
-    const status = byId("readerStatus");
-    status.hidden = false;
-    status.replaceChildren(makeElement("span", "spinner"), document.createTextNode("Chargement du texte…"));
-    if (!dialog.open) dialog.showModal();
-
-    try {
-      let html = readerCache.get(title);
-      if (!html) {
-        const params = new URLSearchParams({ action: "parse", page: title, prop: "text", format: "json", formatversion: "2", origin: "*" });
-        const response = await fetch(`${API.wikisource}?${params}`, { headers: { Accept: "application/json" } });
-        if (!response.ok) throw new Error(`Impossible de charger le texte (${response.status}).`);
-        const data = await response.json();
-        if (data.error) throw new Error(data.error.info || "Ce texte n'est pas disponible pour le moment.");
-        html = typeof data.parse?.text === "string" ? data.parse.text : data.parse?.text?.["*"];
-        if (!html) throw new Error("La page source ne contient pas de texte lisible.");
-        readerCache.set(title, html);
-      }
-      const safe = safeWikisourceHTML(html);
-      byId("readerContent").replaceChildren(safe);
-      status.hidden = true;
-    } catch (error) {
-      status.className = "reader-status";
-      status.textContent = `${error.message || "Erreur de lecture."} Vous pouvez consulter la page originale de cette œuvre.`;
-    }
-  }
-
-  function initialiseReader() {
-    const dialog = byId("readerDialog");
-    if (!dialog) return;
-    byId("closeReader").addEventListener("click", () => dialog.close());
-    dialog.addEventListener("click", (event) => {
-      if (event.target === dialog) dialog.close();
-    });
-  }
-
-  async function loadHomeHighlights() {
-    const grid = byId("homeBooks");
-    const status = byId("homeStatus");
+  async function loadHome() {
+    const grid = $("homeBooks");
     if (!grid) return;
     try {
-      const response = await requestWikisource("roman", 8);
+      const result = await searchWiki("roman", null);
       grid.replaceChildren();
-      response.books.slice(0, 8).forEach((book) => {
-        const card = createBookCard(book, "wikisource", true);
-        const button = card.querySelector("button");
-        if (button) button.textContent = "Explorer ce texte";
+      result.books.slice(0,4).forEach((book) => {
+        const card = renderCard(book);
         grid.append(card);
       });
-      if (!response.books.length) throw new Error("Pas de suggestion pour le moment.");
-      if (status) status.textContent = "Suggestions issues de la recherche publique Wikisource « roman ».";
-    } catch (error) {
-      grid.replaceChildren();
-      const box = makeElement("div", "empty-state");
-      box.append(makeElement("strong", "", "Les suggestions ne sont pas disponibles pour le moment."));
-      box.append(makeElement("span", "", "Ouvrez la bibliothèque pour lancer une recherche dès que la connexion est rétablie."));
-      grid.append(box);
-      if (status) status.textContent = error.message || "Connexion au catalogue indisponible.";
+      if ($("homeStatus")) $("homeStatus").textContent = "Suggestions issues de la collection publique Wikisource.";
+    } catch {
+      grid.replaceChildren(make("p","loading-state","Les suggestions sont indisponibles pour le moment. Ouvrez la bibliothèque pour réessayer."));
     }
   }
-
   document.addEventListener("DOMContentLoaded", () => {
-    initialiseMenu();
+    initMenu();
     const page = document.body.dataset.page;
-    if (page === "library") initialiseLibrary();
-    if (page === "home") loadHomeHighlights();
+    if (page === "home") loadHome();
+    if (page === "library") initLibrary();
   });
+  window.BooksUp = { safeWikisourceFragment, WIKI_API, WIKI_ORIGIN, safeExternal };
 })();
